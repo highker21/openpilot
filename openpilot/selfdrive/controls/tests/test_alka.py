@@ -4,10 +4,12 @@ import itertools
 from openpilot.common.test import OpenpilotTestCase
 
 from openpilot.cereal import log
+
+EventName = log.OnroadEvent.EventName
 from opendbc.car.structs import car
 from opendbc.safety import ALTERNATIVE_EXPERIENCE
-from openpilot.selfdrive.controls.lib.alka import alka_active, alka_enabled, alka_supported
-from openpilot.selfdrive.selfdrived.events import Events, ET
+from openpilot.selfdrive.controls.lib.alka import alka_active, alka_blocked_by_events, alka_enabled, alka_supported
+from openpilot.selfdrive.selfdrived.events import Events, ET, EVENTS
 from openpilot.selfdrive.selfdrived.state import StateMachine
 
 GearShifter = car.CarState.GearShifter
@@ -45,8 +47,36 @@ class TestALKAHelpers(OpenpilotTestCase):
     for enabled, available, gear, cal, belt, door in itertools.product((True, False), (True, False), gears, cals, (False, True), (False, True)):
       expected = (enabled and available and gear in (GearShifter.drive, GearShifter.sport) and cal == CAL.calibrated
                   and not belt and not door)
-      got = alka_active(enabled, make_cs(available, gear, belt, door), cal)
+      got = alka_active(enabled, make_cs(available, gear, belt, door), cal, [])
       assert got == expected, (enabled, available, gear, cal, belt, door)
+
+
+def events_msg(*names):
+  events = Events()
+  for name in names:
+    events.add(name)
+  return events.to_msg()
+
+
+class TestALKAEvents(OpenpilotTestCase):
+  # B review, medium 3: disengage-level events stop ALKA, noEntry-only events don't
+  def test_every_event(self):
+    for name, alerts in EVENTS.items():
+      blocking = ET.SOFT_DISABLE in alerts or ET.IMMEDIATE_DISABLE in alerts
+      assert alka_blocked_by_events(events_msg(name)) == blocking, name
+      assert alka_active(True, make_cs(), CAL.calibrated, events_msg(name)) == (not blocking), name
+
+  def test_examples(self):
+    assert not alka_blocked_by_events([])
+    assert not alka_blocked_by_events(events_msg(EventName.pedalPressed))  # noEntry + userDisable only
+    assert alka_blocked_by_events(events_msg(EventName.pedalPressed, EventName.controlsMismatch))
+    # in openpilot 1.0 the last DM level is a permanent alert only, so it does not stop ALKA (documented, not changed here)
+    assert not alka_blocked_by_events(events_msg(EventName.driverUnresponsive3))
+    assert not alka_blocked_by_events(events_msg(EventName.driverDistracted3))
+
+  def test_some_events_block(self):
+    assert any(ET.SOFT_DISABLE in a for a in EVENTS.values())
+    assert any(ET.IMMEDIATE_DISABLE in a for a in EVENTS.values())
 
 
 class TestALKAStateMachine(OpenpilotTestCase):

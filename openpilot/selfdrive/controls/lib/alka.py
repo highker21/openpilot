@@ -20,7 +20,13 @@ def alka_enabled(CP) -> bool:
   return bool(CP.alternativeExperience & ALTERNATIVE_EXPERIENCE.ALKA)
 
 
-def alka_active(enabled: bool, CS, cal_status) -> bool:
+def alka_blocked_by_events(onroad_events) -> bool:
+  # any event that would disengage openpilot (soft or immediate) also stops ALKA; noEntry-only events (e.g. pedal pressed) don't
+  return any(e.softDisable or e.immediateDisable for e in onroad_events)
+
+
+def alka_active(enabled: bool, CS, cal_status, onroad_events) -> bool:
   # lkas_on mirrors panda: VW MQB cruiseState.available is TSK_06.TSK_Status in (2, 3, 4, 5), same as panda's acc_main_on
   return (enabled and CS.cruiseState.available and CS.gearShifter not in ALKA_BLOCKED_GEARS and
-          cal_status == log.ExtrinsicsCalibration.Status.calibrated and not CS.seatbeltUnlatched and not CS.doorOpen)
+          cal_status == log.ExtrinsicsCalibration.Status.calibrated and not CS.seatbeltUnlatched and not CS.doorOpen and
+          not alka_blocked_by_events(onroad_events))

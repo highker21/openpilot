@@ -103,7 +103,7 @@ class Controls:
     # Check which actuators can be enabled
     standstill = abs(CS.vEgo) <= max(self.CP.minSteerSpeed, 0.3) or CS.standstill
     # dp - ALKA: steer with ACC main on even when not engaged
-    self.alka_active = alka_active(self.alka_enabled, CS, self.sm['extrinsicsCalibration'].calStatus)
+    self.alka_active = alka_active(self.alka_enabled, CS, self.sm['extrinsicsCalibration'].calStatus, self.sm['onroadEvents'])
     CC.latActive = (self.sm['selfdriveState'].active or self.alka_active) and not CS.steerFaultTemporary and not CS.steerFaultPermanent and \
                    (not standstill or self.CP.steerAtStandstill)
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
