@@ -119,6 +119,16 @@ class TestStandstillWaitingToTurn(OpenpilotTestCase):
     assert not paused and lat_active(False, True, cs, self.CP, paused)
 
 
+class TestALKAKeepsSteeringOnDM(OpenpilotTestCase):
+  # TG2394: DM only warns, it doesn't stop ALKA
+  def test_dm_events_do_not_block(self):
+    for name in (EventName.driverDistracted1, EventName.driverDistracted2, EventName.driverDistracted3,
+                 EventName.driverUnresponsive1, EventName.driverUnresponsive2, EventName.driverUnresponsive3,
+                 EventName.tooDistracted):
+      assert not alka_blocked_by_events(events_msg(name)), name
+      assert alka_active(True, make_cs(), CAL.calibrated, events_msg(name)), name
+
+
 class TestALKAStateMachine(OpenpilotTestCase):
   def test_warnings_only_with_alka(self):
     for alka in (False, True):
