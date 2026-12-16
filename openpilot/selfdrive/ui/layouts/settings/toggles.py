@@ -26,6 +26,10 @@ DESCRIPTIONS = {
     "without a turn signal activated while driving over 31 mph (50 km/h)."
   ),
   "AlwaysOnDM": tr_noop("Enable driver monitoring even when openpilot is not engaged."),
+  "dp_lat_alka": tr_noop(
+    "Keep the car centered in its lane whenever the ACC main switch is on, even when openpilot is not engaged. " +
+    "Volkswagen MQB only. Keep your hands on the wheel at all times."
+  ),
   'RecordFront': tr_noop("Upload data from the cabin camera and help improve the driver monitoring algorithm."),
   "IsMetric": tr_noop("Display speed in km/h instead of mph."),
   "RecordAudio": tr_noop("Record and store microphone audio while driving. The audio will be included in the dashcam video in comma connect."),
@@ -56,6 +60,13 @@ class TogglesLayout(Widget):
         DESCRIPTIONS["IsLdwEnabled"],
         "warning.png",
         False,
+      ),
+      # dp - ALKA: read once by card at startup, so it needs an onroad cycle
+      "dp_lat_alka": (
+        lambda: tr("Always-on Lane Centering (ALKA)"),
+        DESCRIPTIONS["dp_lat_alka"],
+        "chffr_wheel.png",
+        True,
       ),
       "AlwaysOnDM": (
         lambda: tr("Always-On Driver Monitoring"),

@@ -114,6 +114,27 @@ bool get_acc_main_on(void){
   return safety.acc_main_on;
 }
 
+// dp - ALKA
+bool get_alka_allowed(void){
+  return safety.alka_allowed;
+}
+
+bool get_lkas_on(void){
+  return safety.lkas_on;
+}
+
+void set_lkas_on(bool c){
+  SAFETY_SET(lkas_on, c);
+}
+
+void set_vehicle_moving(bool c){
+  SAFETY_SET(vehicle_moving, c);
+}
+
+bool get_lat_control_allowed(void){
+  return lat_control_allowed();
+}
+
 float get_vehicle_speed_min(void){
   return safety.vehicle_speed.min / VEHICLE_SPEED_FACTOR;
 }

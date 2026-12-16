@@ -798,3 +798,10 @@ msgstr[1] "{} 分鐘前"
 msgid "✓ SUBSCRIBED"
 msgstr "✓ 已訂閱"
 
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Always-on Lane Centering (ALKA)"
+msgstr "全時置中（ALKA）"
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Keep the car centered in its lane whenever the ACC main switch is on, even when openpilot is not engaged. Volkswagen MQB only. Keep your hands on the wheel at all times."
+msgstr "ACC 主開關打開時，即使 openpilot 未啟用，也會讓車輛保持在車道中央。僅支援 Volkswagen MQB。請隨時握好方向盤。"

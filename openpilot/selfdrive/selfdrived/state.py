@@ -9,8 +9,9 @@ ACTIVE_STATES = (State.enabled, State.softDisabling, State.overriding)
 ENABLED_STATES = (State.preEnabled, *ACTIVE_STATES)
 
 class StateMachine:
-  def __init__(self):
+  def __init__(self, alka: bool = False):
     self.current_alert_types = [ET.PERMANENT]
+    self.alka = alka  # dp - ALKA
     self.state = State.disabled
     self.soft_disable_timer = 0
 
@@ -92,7 +93,8 @@ class StateMachine:
     # Check if openpilot is engaged and actuators are enabled
     enabled = self.state in ENABLED_STATES
     active = self.state in ACTIVE_STATES
-    if active:
+    # dp - ALKA: lateral can be active without engagement, so keep warnings (e.g. steer saturated, EPS faults) visible
+    if active or self.alka:
       self.current_alert_types.append(ET.WARNING)
     return enabled, active
 

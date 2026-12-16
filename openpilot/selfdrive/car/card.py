@@ -20,6 +20,8 @@ from opendbc.car.car_helpers import get_car, interfaces
 from opendbc.car.interfaces import CarInterfaceBase, RadarInterfaceBase
 from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
 from openpilot.selfdrive.car.cruise import VCruiseHelper
+from openpilot.selfdrive.controls.lib.alka import alka_supported
+from opendbc.safety import ALTERNATIVE_EXPERIENCE
 
 REPLAY = "REPLAY" in os.environ
 
@@ -110,6 +112,9 @@ class Car:
       self.RI = RI
 
     self.CP.alternativeExperience = 0
+    # dp - ALKA: user toggle, only on safety models that support it in panda
+    if self.params.get_bool("dp_lat_alka") and alka_supported(self.CP):
+      self.CP.alternativeExperience |= ALTERNATIVE_EXPERIENCE.ALKA
     openpilot_enabled_toggle = self.params.get_bool("OpenpilotEnabledToggle")
     controller_available = self.CI.CC is not None and openpilot_enabled_toggle and not self.CP.dashcamOnly
     self.CP.passive = not controller_available or self.CP.dashcamOnly

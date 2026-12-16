@@ -252,6 +252,9 @@ void safety_heartbeat(bool engaged);
 void safety_heartbeat_check(void);
 void safety_alternative_experience(int alt_exp);
 
+// dp - ALKA (Always-on Lane Keeping Assist): openpilot sets this alternative experience bit when the user enables ALKA
+#define ALT_EXP_ALKA 1024
+
 typedef enum {
   CHRYSLER_RAM_DT,
   CHRYSLER_RAM_HD,
@@ -341,6 +344,10 @@ typedef struct {
   bool volkswagen_resume_button_prev;
   bool volkswagen_brake_pedal_switch;
   bool volkswagen_brake_pressure_detected;
+
+  // dp - ALKA: alka_allowed is set by the safety mode init, lkas_on is tracked from ACC main
+  bool alka_allowed;
+  bool lkas_on;
 } SafetyState;
 
 typedef struct {

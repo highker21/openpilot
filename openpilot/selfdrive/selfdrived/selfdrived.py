@@ -21,6 +21,7 @@ from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 from openpilot.selfdrive.selfdrived.events import Events, ET
 from openpilot.selfdrive.selfdrived.helpers import ExcessiveActuationCheck
 from openpilot.selfdrive.selfdrived.state import StateMachine
+from openpilot.selfdrive.controls.lib.alka import alka_enabled
 from openpilot.selfdrive.selfdrived.alertmanager import AlertManager, set_offroad_alert
 
 from openpilot.common.version import get_build_metadata
@@ -131,7 +132,8 @@ class SelfdriveD:
     self.startup_cruise_checked = False
     self.dm_lockout_set = False
     self.dm_uncertain_alerted = False
-    self.state_machine = StateMachine()
+    # dp - ALKA: show warning alerts while ALKA may be steering
+    self.state_machine = StateMachine(alka=alka_enabled(self.CP))
     self.rk = Ratekeeper(100, print_delay_threshold=None)
 
     # Determine startup event
