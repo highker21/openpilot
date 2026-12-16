@@ -156,6 +156,65 @@ class TestALKAVolkswagenMQB(unittest.TestCase):
       self._rx(self._tsk_status_msg(2))
     self.assertFalse(self.safety.get_controls_allowed())
 
+  # *** RX check failures (B review, major 1) ***
+  LAG_US = 1000000
+
+  def _ticked_alka_ready(self, stale=-1, age=0):
+    # all RX checks valid and fresh (except `stale`, aged `age` us), then one safety tick
+    self._alka_ready()
+    self.safety.set_timer(2 * self.LAG_US)
+    self.safety.set_rx_checks_received(stale, age)
+    self.safety.safety_tick()
+
+  def test_rx_checks_valid_keeps_alka(self):
+    self._ticked_alka_ready()
+    self.assertTrue(self.safety.get_lat_control_allowed())
+    self.assertTrue(self._tx(self._torque_cmd_msg(4)))
+
+  def test_rx_lagging_blocks_alka(self):
+    for stale in range(self.safety.get_rx_checks_len()):
+      for age, allowed in ((self.LAG_US, True), (self.LAG_US + 1, False)):
+        with self.subTest(stale=stale, age=age):
+          self.safety.set_safety_hooks(self.safety.get_current_safety_mode(), self.SAFETY_PARAM)
+          self.safety.set_alternative_experience(ALTERNATIVE_EXPERIENCE.ALKA)
+          self._ticked_alka_ready(stale, age)
+          self.assertEqual(allowed, self.safety.get_lat_control_allowed())
+          self.assertEqual(allowed, self.safety.get_lkas_on())
+          self._prime_torque()
+          self.assertEqual(allowed, self._tx(self._torque_cmd_msg(4)))
+          self.assertTrue(self._tx(self._torque_cmd_msg(0)))
+
+  def test_rx_checks_invalid_gates_alka_alone(self):
+    # even if lkas_on were restored, invalid RX checks must still block ALKA until the next valid tick
+    self._ticked_alka_ready(stale=0, age=self.LAG_US + 1)
+    self.safety.set_lkas_on(True)
+    self.safety.set_vehicle_moving(True)
+    self.assertFalse(self.safety.get_lat_control_allowed())
+    self._prime_torque()
+    self.assertFalse(self._tx(self._torque_cmd_msg(4)))
+
+  def test_bad_checksum_blocks_alka(self):
+    self._ticked_alka_ready()
+    addr, dat, bus = self.packer.make_can_msg("TSK_06", 0, {"TSK_Status": 2})
+    bad = bytearray(dat)
+    bad[0] ^= 0xFF  # CHECKSUM
+    self.assertFalse(self._rx(libsafety_py.make_CANPacket(addr, bus, bytes(bad))))
+    self.safety.safety_tick()
+    self.assertFalse(self.safety.get_lat_control_allowed())
+    self.assertFalse(self.safety.get_lkas_on())
+    self._prime_torque()
+    self.assertFalse(self._tx(self._torque_cmd_msg(4)))
+
+  def test_wrong_counters_block_alka(self):
+    self._ticked_alka_ready()
+    for _ in range(10):  # repeated counter, more than MAX_WRONG_COUNTERS
+      self._rx(self.packer.make_can_msg_safety("TSK_06", 0, {"TSK_Status": 2, "COUNTER": 3}))
+    self.safety.safety_tick()
+    self.assertFalse(self.safety.get_lat_control_allowed())
+    self.assertFalse(self.safety.get_lkas_on())
+    self._prime_torque()
+    self.assertFalse(self._tx(self._torque_cmd_msg(4)))
+
   def test_reset_on_safety_init(self):
     self._rx(self._tsk_status_msg(2))
     self.assertTrue(self.safety.get_lkas_on())

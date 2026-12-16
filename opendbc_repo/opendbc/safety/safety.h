@@ -284,6 +284,8 @@ static void tick_copy(void) {
     if (status->lagging || !is_msg_valid(i)) {
       rx_checks_invalid = true;
       exit_controls();
+      // dp - ALKA: drop the ACC main state too, so ALKA can't keep steering on stale inputs
+      safety.lkas_on = false;
     }
   }
 

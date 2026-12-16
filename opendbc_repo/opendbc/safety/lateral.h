@@ -75,8 +75,10 @@ static bool rt_torque_rate_limit_check(int val, int val_last, const int MAX_RT_D
 // - ALT_EXP_ALKA: the user enabled ALKA in openpilot
 // - lkas_on: ACC main switch is on (tracked by the safety mode)
 // - vehicle_moving: only while the vehicle is moving
+// - !safety_rx_checks_invalid: all RX checks are fresh and valid (same gate that exits controls in safety tick)
 static bool lat_control_allowed(void) {
-  return safety.controls_allowed || (safety.alka_allowed && ((safety_setup.alternative_experience & ALT_EXP_ALKA) != 0) && safety.lkas_on && safety.vehicle_moving);
+  return safety.controls_allowed || (safety.alka_allowed && ((safety_setup.alternative_experience & ALT_EXP_ALKA) != 0) &&
+                                     safety.lkas_on && safety.vehicle_moving && !safety.safety_rx_checks_invalid);
 }
 
 // Safety checks for torque-based steering commands
