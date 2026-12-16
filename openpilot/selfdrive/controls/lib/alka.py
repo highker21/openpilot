@@ -30,3 +30,10 @@ def alka_active(enabled: bool, CS, cal_status, onroad_events) -> bool:
   return (enabled and CS.cruiseState.available and CS.gearShifter not in ALKA_BLOCKED_GEARS and
           cal_status == log.ExtrinsicsCalibration.Status.calibrated and not CS.seatbeltUnlatched and not CS.doorOpen and
           not alka_blocked_by_events(onroad_events))
+
+
+def lat_active(selfdrive_active: bool, alka_is_active: bool, CS, CP, turn_paused: bool = False) -> bool:
+  # same as openpilot 1.0 controlsd, plus ALKA and turn pause; standstill always blocks (VW has no steerAtStandstill)
+  standstill = abs(CS.vEgo) <= max(CP.minSteerSpeed, 0.3) or CS.standstill
+  return ((selfdrive_active or alka_is_active) and not CS.steerFaultTemporary and not CS.steerFaultPermanent and
+          (not standstill or CP.steerAtStandstill) and not turn_paused)

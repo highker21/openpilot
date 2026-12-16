@@ -6,6 +6,7 @@ from openpilot.system.ui.lib.application import gui_app, FontWeight
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.widgets import Widget
+from openpilot.selfdrive.ui.onroad.turn_pause_hud import TurnPauseHud
 
 # Constants
 SET_SPEED_NA = 255
@@ -62,6 +63,7 @@ class HudRenderer(Widget):
     self._font_semi_bold: rl.Font = gui_app.font(FontWeight.SEMI_BOLD)
     self._font_bold: rl.Font = gui_app.font(FontWeight.BOLD)
     self._font_medium: rl.Font = gui_app.font(FontWeight.MEDIUM)
+    self._turn_pause_hud = TurnPauseHud()  # dp - turn pause
 
   def _update_state(self) -> None:
     """Update HUD state based on car state and controls state."""
@@ -103,6 +105,7 @@ class HudRenderer(Widget):
       self._draw_set_speed(rect)
 
     self._draw_current_speed(rect)
+    self._turn_pause_hud.render(rect, self._font_semi_bold)  # dp - turn pause
 
   def _draw_set_speed(self, rect: rl.Rectangle) -> None:
     """Draw the MAX speed indicator box."""

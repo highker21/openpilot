@@ -8,7 +8,8 @@ from openpilot.cereal import log
 EventName = log.OnroadEvent.EventName
 from opendbc.car.structs import car
 from opendbc.safety import ALTERNATIVE_EXPERIENCE
-from openpilot.selfdrive.controls.lib.alka import alka_active, alka_blocked_by_events, alka_enabled, alka_supported
+from openpilot.selfdrive.controls.lib.alka import alka_active, alka_blocked_by_events, alka_enabled, alka_supported, lat_active
+from openpilot.selfdrive.controls.lib.turn_pause import TurnPause, turn_signal
 from openpilot.selfdrive.selfdrived.events import Events, ET, EVENTS
 from openpilot.selfdrive.selfdrived.state import StateMachine
 
@@ -77,6 +78,45 @@ class TestALKAEvents(OpenpilotTestCase):
   def test_some_events_block(self):
     assert any(ET.SOFT_DISABLE in a for a in EVENTS.values())
     assert any(ET.IMMEDIATE_DISABLE in a for a in EVENTS.values())
+
+
+class TestStandstillWaitingToTurn(OpenpilotTestCase):
+  # TG2391: waiting to turn while stopped needs no extra logic: latActive is 0 at standstill, with or without blinker
+  CP = car.CarParams(minSteerSpeed=0.0, steerAtStandstill=False)
+
+  def _cs(self, v_ego, standstill, left, right):
+    cs = make_cs()
+    cs.vEgo = v_ego
+    cs.standstill = standstill
+    cs.leftBlinker = left
+    cs.rightBlinker = right
+    return cs
+
+  def test_standstill_blocks_lat_with_and_without_blinker(self):
+    for left, right in ((False, False), (True, False), (False, True), (True, True)):
+      # (vEgo is float32 in capnp, so exactly 0.3 m/s is stored a hair above the 0.3 threshold)
+      for v_ego, standstill in ((0.0, True), (0.0, False), (0.2, False), (0.29, False), (5.0, True)):
+        cs = self._cs(v_ego, standstill, left, right)
+        for selfdrive_active, alka in ((False, True), (True, False), (True, True)):
+          # turn pause not involved: this holds even with it disabled
+          assert not lat_active(selfdrive_active, alka, cs, self.CP, turn_paused=False), (left, right, v_ego, standstill)
+
+  def test_min_steer_speed_counts_as_standstill(self):
+    cp = car.CarParams(minSteerSpeed=1.0, steerAtStandstill=False)
+    assert not lat_active(False, True, self._cs(0.9, False, False, False), cp)
+    assert lat_active(False, True, self._cs(1.1, False, False, False), cp)
+
+  def test_moving_without_blinker_steers(self):
+    assert lat_active(False, True, self._cs(5.0, False, False, False), self.CP)
+
+  def test_turn_pause_blocks_and_hazards_do_not(self):
+    tp = TurnPause()
+    cs = self._cs(5.0, False, True, False)  # 18 km/h, left signal
+    paused = tp.update(True, turn_signal(cs.leftBlinker, cs.rightBlinker), cs.vEgo, 0., 0.)
+    assert paused and not lat_active(False, True, cs, self.CP, paused)
+    cs = self._cs(5.0, False, True, True)  # hazards
+    paused = TurnPause().update(True, turn_signal(cs.leftBlinker, cs.rightBlinker), cs.vEgo, 0., 0.)
+    assert not paused and lat_active(False, True, cs, self.CP, paused)
 
 
 class TestALKAStateMachine(OpenpilotTestCase):

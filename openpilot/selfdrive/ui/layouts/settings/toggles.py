@@ -26,6 +26,10 @@ DESCRIPTIONS = {
     "without a turn signal activated while driving over 31 mph (50 km/h)."
   ),
   "AlwaysOnDM": tr_noop("Enable driver monitoring even when openpilot is not engaged."),
+  "dp_lat_turn_pause": tr_noop(
+    "Pause steering while a single turn signal is on below 30 km/h (turning at a junction). " +
+    "Steering resumes once the signal is off and the wheel is straight. Applies to ALKA and openpilot."
+  ),
   "dp_lat_alka": tr_noop(
     "Keep the car centered in its lane whenever the ACC main switch is on, even when openpilot is not engaged. " +
     "Volkswagen MQB only. Keep your hands on the wheel at all times."
@@ -59,6 +63,13 @@ class TogglesLayout(Widget):
         lambda: tr("Enable Lane Departure Warnings"),
         DESCRIPTIONS["IsLdwEnabled"],
         "warning.png",
+        False,
+      ),
+      # dp - turn pause: controlsd re-reads it every second
+      "dp_lat_turn_pause": (
+        lambda: tr("Pause Steering While Turning"),
+        DESCRIPTIONS["dp_lat_turn_pause"],
+        "chffr_wheel.png",
         False,
       ),
       # dp - ALKA: read once by card at startup, so it needs an onroad cycle

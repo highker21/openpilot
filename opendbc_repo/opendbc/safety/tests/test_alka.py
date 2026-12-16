@@ -156,6 +156,19 @@ class TestALKAVolkswagenMQB(unittest.TestCase):
       self._rx(self._tsk_status_msg(2))
     self.assertFalse(self.safety.get_controls_allowed())
 
+  def test_stopped_blocks_with_and_without_blinker(self):
+    # TG2391: waiting to turn while stopped. panda doesn't read the blinker; vehicle_moving=false alone blocks ALKA torque
+    for left, right in ((0, 0), (1, 0), (0, 1), (1, 1)):
+      with self.subTest(left=left, right=right):
+        self._alka_ready()
+        self._set_vehicle_moving(False)
+        self._rx(self.packer.make_can_msg_safety("Blinkmodi_02", 0, {"Comfort_Signal_Left": left, "Comfort_Signal_Right": right}))
+        self.assertFalse(self.safety.get_vehicle_moving())
+        self.assertFalse(self.safety.get_lat_control_allowed())
+        self._prime_torque()
+        self.assertFalse(self._tx(self._torque_cmd_msg(4)))
+        self.assertTrue(self._tx(self._torque_cmd_msg(0)))
+
   # *** RX check failures (B review, major 1) ***
   LAG_US = 1000000
 

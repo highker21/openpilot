@@ -805,3 +805,19 @@ msgstr "全时居中（ALKA）"
 #: openpilot/selfdrive/ui/layouts/settings/toggles.py
 msgid "Keep the car centered in its lane whenever the ACC main switch is on, even when openpilot is not engaged. Volkswagen MQB only. Keep your hands on the wheel at all times."
 msgstr "ACC 主开关打开时，即使 openpilot 未启用，也会让车辆保持在车道中央。仅支持 Volkswagen MQB。请随时握好方向盘。"
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Pause Steering While Turning"
+msgstr "转弯时暂停转向"
+
+#: openpilot/selfdrive/ui/layouts/settings/toggles.py
+msgid "Pause steering while a single turn signal is on below 30 km/h (turning at a junction). Steering resumes once the signal is off and the wheel is straight. Applies to ALKA and openpilot."
+msgstr "时速低于 30 km/h 且只打单边方向灯（路口转弯）时暂停转向；方向灯熄灭且方向盘回正后恢复。全时居中与 openpilot 启用时皆适用。"
+
+#: openpilot/selfdrive/ui/onroad/turn_pause_hud.py
+msgid "TURN PAUSE"
+msgstr "转弯暂停"
+
+#: openpilot/selfdrive/ui/onroad/turn_pause_hud.py
+msgid "STEER ASSIST PAUSED"
+msgstr "转向辅助已暂停"
