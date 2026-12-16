@@ -1,7 +1,7 @@
 # dp - turn pause tests (ported from highker21 8501d7c test_turn_pause.py, threshold now TURN_PAUSE_SPEED_KPH=30)
 from openpilot.common.constants import CV
 from openpilot.common.test import OpenpilotTestCase
-from openpilot.selfdrive.controls.lib.turn_pause import (TurnPause, turn_speed_ms, turn_signal, LONG_PAUSE_S, TURN_PAUSE_SPEED_KPH,
+from openpilot.selfdrive.controls.lib.turn_pause import (TurnPause, turn_pause_time, turn_speed_ms, turn_signal, LONG_PAUSE_S, TURN_PAUSE_SPEED_KPH,
                                                          RESUME_STRAIGHT_S, FAST_RESUME_STRAIGHT_S)
 
 KPH = CV.KPH_TO_MS
@@ -126,3 +126,17 @@ class TestTurnPause(OpenpilotTestCase):
     assert run(TurnPause(), steps) == [True, True, True]
     steps = [(0., True, 15, 90), (t0, True, fast, 0), (t0 + FAST_RESUME_STRAIGHT_S, True, fast, 0)]
     assert run(TurnPause(), steps) == [True, True, False]
+
+  # *** deterministic time (B review v3) ***
+  def test_time_comes_from_carstate_log_mono_time(self):
+    class FakeSM:
+      logMonoTime = {'carState': 12_345_678_901}
+    assert abs(turn_pause_time(FakeSM()) - 12.345678901) < 1e-9
+
+  def test_same_inputs_same_result(self):
+    # the same timestamped sequence always gives the same pause trace (no wall clock involved)
+    steps = [(i * 0.01, i < 300, 15. if i < 500 else 45., 90. if i < 400 else 0.) for i in range(800)]
+    a = run(TurnPause(), steps)
+    b = run(TurnPause(), steps)
+    assert a == b and True in a and a[-1] is False
+

@@ -21,6 +21,11 @@ LONG_PAUSE_S = 45.             # paused while moving longer than this -> UI warn
 MOVING_MS = 2.                 # waiting at the junction with the blinker on does not count towards LONG_PAUSE_S
 
 
+def turn_pause_time(sm) -> float:
+  # deterministic clock (B review v3): carState's logMonoTime, so replays give identical results
+  return sm.logMonoTime['carState'] * 1e-9
+
+
 def turn_signal(left: bool, right: bool) -> bool:
   return left != right  # hazards (both) are not a turn
 

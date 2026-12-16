@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import math
-import time
 from numbers import Number
 
 from openpilot.cereal import log
@@ -21,7 +20,7 @@ from openpilot.selfdrive.controls.lib.latcontrol_curvature import LatControlCurv
 from openpilot.selfdrive.controls.lib.latcontrol_torque import LatControlTorque
 from openpilot.selfdrive.controls.lib.longcontrol import LongControl
 from openpilot.selfdrive.controls.lib.alka import alka_enabled, alka_active, lat_active
-from openpilot.selfdrive.controls.lib.turn_pause import TurnPause, turn_signal
+from openpilot.selfdrive.controls.lib.turn_pause import TurnPause, turn_pause_time, turn_signal
 from openpilot.selfdrive.modeld.modeld import LAT_SMOOTH_SECONDS
 from openpilot.selfdrive.locationd.helpers import PoseCalibrator, Pose
 
@@ -115,7 +114,7 @@ class Controls:
       self.turn_pause_params_frame = self.sm.frame
       self.turn_pause_enabled = self.params.get_bool("dp_lat_turn_pause")
     turn_paused = self.turn_pause.update(self.turn_pause_enabled, turn_signal(CS.leftBlinker, CS.rightBlinker), CS.vEgo,
-                                         CS.steeringAngleDeg, time.monotonic())
+                                         CS.steeringAngleDeg, turn_pause_time(self.sm))
     CC.latActive = lat_active(self.sm['selfdriveState'].active, self.alka_active, CS, self.CP, turn_paused)
     CC.longActive = CC.enabled and not any(e.overrideLongitudinal for e in self.sm['onroadEvents']) and self.CP.openpilotLongitudinalControl
 

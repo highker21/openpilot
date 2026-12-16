@@ -10,7 +10,7 @@ import time
 import raylib_nb as rl
 
 from openpilot.selfdrive.controls.lib.alka import alka_enabled
-from openpilot.selfdrive.controls.lib.turn_pause import TurnPause, turn_signal
+from openpilot.selfdrive.controls.lib.turn_pause import TurnPause, turn_pause_time, turn_signal
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.lib.text_measure import measure_text_cached
@@ -29,16 +29,16 @@ class TurnPauseHud:
     self._params_read = -1e9
 
   def _paused(self) -> bool:
-    now = time.monotonic()
-    if now - self._params_read > PARAMS_INTERVAL_S:
-      self._params_read = now
+    wall = time.monotonic()  # only throttles the param read
+    if wall - self._params_read > PARAMS_INTERVAL_S:
+      self._params_read = wall
       self._enabled = ui_state.params.get_bool("dp_lat_turn_pause")
     if not ui_state.received_since_started("carState"):
       self._tp.reset()
       return False
     sm = ui_state.sm
     cs = sm['carState']
-    paused = self._tp.update(self._enabled, turn_signal(cs.leftBlinker, cs.rightBlinker), cs.vEgo, cs.steeringAngleDeg, now)
+    paused = self._tp.update(self._enabled, turn_signal(cs.leftBlinker, cs.rightBlinker), cs.vEgo, cs.steeringAngleDeg, turn_pause_time(sm))
     alka_on = ui_state.CP is not None and alka_enabled(ui_state.CP) and cs.cruiseState.available
     return paused and (sm['selfdriveState'].enabled or alka_on)
 
