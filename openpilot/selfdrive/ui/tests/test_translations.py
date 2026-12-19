@@ -1,13 +1,16 @@
 import json
 import re
 import string
+import struct
+from importlib.resources import as_file
 from pathlib import Path
 
 
 from openpilot.common.parameterized import parameterized
 from openpilot.common.test import OpenpilotTestCase
 from openpilot.selfdrive.ui.translations.potools import parse_po
-from openpilot.system.ui.lib.multilang import LANGUAGES_FILE, TRANSLATIONS_DIR
+from openpilot.system.ui.lib.application import FONT_DIR, NOTO_FONTS
+from openpilot.system.ui.lib.multilang import FONT_FALLBACK_LANGUAGES, LANGUAGES_FILE, TRANSLATIONS_DIR
 
 PERCENT_PLACEHOLDER_RE = re.compile(r"%(?:n|\d+)")
 BAD_ENTITY_RE = re.compile(r'@(\w+);')
@@ -45,6 +48,43 @@ def extract_placeholders(text: str) -> list[str]:
 
 def load_po_text(po_path: Path) -> str:
   return po_path.read_text(encoding='utf-8')
+
+
+def font_codepoints(font_path: Path) -> set[int]:
+  """dp: codepoints mapped by a TTF/OTF cmap (formats 4 and 12), no fontTools needed."""
+  data = font_path.read_bytes()
+  num_tables = struct.unpack_from(">H", data, 4)[0]
+  cmap = next(off for tag, _, off, _ in (struct.unpack_from(">4sIII", data, 12 + 16 * i) for i in range(num_tables)) if tag == b"cmap")
+  codepoints: set[int] = set()
+  for i in range(struct.unpack_from(">H", data, cmap + 2)[0]):
+    platform, encoding, sub = struct.unpack_from(">HHI", data, cmap + 4 + 8 * i)
+    if (platform, encoding) not in ((3, 1), (3, 10), (0, 3), (0, 4)):
+      continue
+    st = cmap + sub
+    fmt = struct.unpack_from(">H", data, st)[0]
+    if fmt == 4:
+      n = struct.unpack_from(">H", data, st + 6)[0] // 2
+      ends = struct.unpack_from(f">{n}H", data, st + 14)
+      starts = struct.unpack_from(f">{n}H", data, st + 16 + 2 * n)
+      deltas = struct.unpack_from(f">{n}h", data, st + 16 + 4 * n)
+      ro_base = st + 16 + 6 * n
+      offsets = struct.unpack_from(f">{n}H", data, ro_base)
+      for k in range(n):
+        for c in range(starts[k], ends[k] + 1):
+          if c == 0xFFFF:
+            continue
+          if offsets[k] == 0:
+            gid = (c + deltas[k]) & 0xFFFF
+          else:
+            gid = struct.unpack_from(">H", data, ro_base + 2 * k + offsets[k] + 2 * (c - starts[k]))[0]
+            gid = (gid + deltas[k]) & 0xFFFF if gid else 0
+          if gid:
+            codepoints.add(c)
+    elif fmt == 12:
+      for g in range(struct.unpack_from(">I", data, st + 12)[0]):
+        start, end, _ = struct.unpack_from(">III", data, st + 16 + 12 * g)
+        codepoints.update(range(start, end + 1))
+  return codepoints
 
 
 class TestTranslations(OpenpilotTestCase):
@@ -103,3 +143,17 @@ class TestTranslations(OpenpilotTestCase):
     assert not matches, (
       f"{po_path.name}: found '@...;' entity typo(s): {', '.join(sorted(set(matches)))}"
     )
+
+  @parameterized.expand(sorted(FONT_FALLBACK_LANGUAGES))
+  def test_fallback_font_covers_translation(self, language_code: str):
+    # dp: the bundled Noto fonts are subsets; a translated character missing from the subset renders blank on device
+    _, entries = parse_po(PO_DIR / f"app_{language_code}.po")
+    chars = set()
+    for entry in entries:
+      chars.update(entry.msgstr)
+      for msgstr in entry.msgstr_plural.values():
+        chars.update(msgstr)
+    with as_file(FONT_DIR) as font_dir:
+      covered = font_codepoints(Path(font_dir) / NOTO_FONTS[language_code])
+    missing = sorted(c for c in chars if ord(c) > 127 and ord(c) not in covered)
+    assert not missing, f"{NOTO_FONTS[language_code]} is missing glyphs for {language_code}: {''.join(missing)}"
