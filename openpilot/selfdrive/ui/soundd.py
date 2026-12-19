@@ -19,6 +19,7 @@ SAMPLE_BUFFER = 4096 # (approx 100ms)
 MAX_VOLUME = 1.0
 MIN_VOLUME = 0.1
 ALERT_RAMP_TIME = 4 # seconds to ramp critical alerts to max volume
+FIXED_VOLUME = 0.5 # dp: 啟用/解除提示音固定音量（不隨車內噪音變）；其他警示照原本環境音量曲線
 ALERT_MAX_TIME = 8 # seconds before critical alerts switch to the max sound
 SELFDRIVE_STATE_TIMEOUT = 5 # 5 seconds
 FILTER_DT = 1. / (micd.SAMPLE_RATE / micd.FFT_SAMPLES)
@@ -57,6 +58,9 @@ sound_list: dict[int, tuple[str, int | None, float]] = {
 }
 
 # critical alerts ramp up in volume, then switch to their max sound
+# dp: only engage/disengage use FIXED_VOLUME; safety prompts keep the ambient curve
+FIXED_VOLUME_ALERTS = {AudibleAlert.engage, AudibleAlert.disengage}
+
 critical_max_sounds = {
   AudibleAlert.warningSoft: CRITICAL_MAX,
   AudibleAlert.warningImmediateSystem: CRITICAL_MAX,
@@ -80,6 +84,7 @@ class Soundd:
     self.current_alert = AudibleAlert.none
     self.current_sound = AudibleAlert.none
     self.current_volume = MIN_VOLUME
+    self.ambient_volume = MIN_VOLUME
     self.current_sound_frame = 0
 
     self.ramp_start_volume = MIN_VOLUME
@@ -149,6 +154,10 @@ class Soundd:
       return
     self.pending_stop = False
     if self.current_alert != new_alert and (new_alert != AudibleAlert.none or current_alert_played_once):
+      if new_alert in FIXED_VOLUME_ALERTS:
+        self.current_volume = FIXED_VOLUME
+      elif self.current_alert in FIXED_VOLUME_ALERTS:
+        self.current_volume = self.ambient_volume
       if new_alert in critical_max_sounds:
         self.ramp_start_volume = self.current_volume
         self.ramp_start_time = time.monotonic()
@@ -196,7 +205,8 @@ class Soundd:
         if sm.updated['soundPressure']:
           self.spl_filter_weighted.update(sm["soundPressure"].soundPressureWeightedDb)
           if self.current_alert == AudibleAlert.none:
-            self.current_volume = self.calculate_volume(float(self.spl_filter_weighted.x))
+            self.ambient_volume = self.calculate_volume(float(self.spl_filter_weighted.x))
+            self.current_volume = self.ambient_volume
 
         self.get_audible_alert(sm)
 
